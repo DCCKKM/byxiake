@@ -1,0 +1,37 @@
+# ---------------------------------------------------------------- 构建产物
+/build/
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/.cxx/
+/android/local.properties
+
+# ---------------------------------------------------------------- Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub/
+*.lock.bak
+
+# ---------------------------------------------------------------- IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# ---------------------------------------------------------------- 内置 APK
+# GitHub 单文件限制 100 MB，内置安装包默认不入库。
+# 云端构建时改用 workflow 里的 BUILTIN_APK_URL 注入（见 .github/workflows/build-apk.yml）
+/assets/builtin/*.apk
+/android/app/src/main/assets/builtin/*.apk
+!/assets/builtin/README.txt
+
+# ---------------------------------------------------------------- 其它
+*.log
+*.hprof
+.DS_Store
+Thumbs.db
+__pycache__/
