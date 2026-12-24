@@ -3,6 +3,7 @@ package com.byxiake.clone.engine
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
 import android.content.res.AssetManager
 import android.content.res.Resources
 import android.view.LayoutInflater
@@ -56,16 +57,16 @@ class ShadowContext(
      * 来定位自己的 APK 和 .so。默认会拿到宿主的（com.byxiake.clone），
      * 于是壳解壳失败 → UnsatisfiedLinkError / 解密失败。
      */
-    override fun getApplicationInfo(): android.content.pm.ApplicationInfo {
+    override fun getApplicationInfo(): ApplicationInfo {
         cachedAppInfo?.let { return it }
-        var info: android.content.pm.ApplicationInfo? = null
+        var tmp: ApplicationInfo? = null
         try {
-            info = baseContext.packageManager
+            tmp = baseContext.packageManager
                 .getPackageArchiveInfo(plugin.apkPath, 0)?.applicationInfo
         } catch (t: Throwable) {
             EngineLog.log("ShadowCtx", "取插件 ApplicationInfo 失败: ${t.javaClass.simpleName}: ${t.message}")
         }
-        if (info == null) info = baseContext.applicationInfo
+        val info: ApplicationInfo = tmp ?: baseContext.applicationInfo
         info.sourceDir = plugin.apkPath
         info.publicSourceDir = plugin.apkPath
         try {
@@ -76,7 +77,7 @@ class ShadowContext(
         cachedAppInfo = info
         EngineLog.log(
             "ShadowCtx",
-            "ApplicationInfo: pkg=${info.packageName} src=${info.sourceDir} lib=${info.nativeLibraryDir}"
+            "ApplicationInfo pkg=${info.packageName} src=${info.sourceDir} lib=${info.nativeLibraryDir}"
         )
         return info
     }
