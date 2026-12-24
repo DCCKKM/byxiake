@@ -104,14 +104,9 @@ object PluginManager {
         if (loadErrors.containsKey(plugin.packageName)) return
         var err = ""
         try {
-            val dexDir = File(app.cacheDir, "dexcheck").apply { mkdirs() }
-            val libDir = File(pluginDir(plugin.packageName), "lib").apply { mkdirs() }
-            val cl = dalvik.system.DexClassLoader(
-                plugin.apkPath,
-                dexDir.absolutePath,
-                libDir.absolutePath,
-                PluginManager::class.java.classLoader
-            )
+            val dexDir = File(app.cacheDir, "dexcheck")
+            val libDir = File(pluginDir(plugin.packageName), "lib")
+            val cl = com.byxiake.clone.engine.PluginClassLoader(dexDir, plugin, libDir)
             if (plugin.launchActivity.isNotEmpty()) {
                 val c = Class.forName(plugin.launchActivity, false, cl)
                 if (!android.app.Activity::class.java.isAssignableFrom(c)) {

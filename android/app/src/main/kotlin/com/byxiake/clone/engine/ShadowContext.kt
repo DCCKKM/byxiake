@@ -25,7 +25,13 @@ class ShadowContext(
 
     val sandboxRoot: File get() = PluginManager.sandboxDir(instance)
 
-    private val classLoaderRef: ClassLoader by lazy { PluginClassLoader(this, plugin, instance) }
+    private val classLoaderRef: ClassLoader by lazy {
+        PluginClassLoader(
+            File(sandboxRoot, "code_cache"),
+            plugin,
+            File(PluginManager.pluginDir(plugin.packageName), "lib")
+        )
+    }
 
     private val assetsRef: AssetManager? by lazy { createPluginAssets() }
 
