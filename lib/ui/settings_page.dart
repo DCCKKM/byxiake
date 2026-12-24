@@ -316,6 +316,10 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
 
+              // ------------------------------------------------ 内置 APK 来源
+              const SectionHeader('内置 APK 来源', subtitle: '手机里的 APK 也会被自动识别'),
+              const _StorageCard(),
+
               // ------------------------------------------------ 官网
               const SectionHeader('关于与官网'),
               GlassCard(
@@ -387,6 +391,8 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
 
+              const SizedBox(height: 20),
+              const _LogCard(),
               const SizedBox(height: 20),
               Center(
                 child: Column(
@@ -473,6 +479,249 @@ class SettingsPage extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: Icon(icons[index % icons.length], color: Colors.white, size: 22),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 内置 APK 来源卡片：手机目录扫描 + 存储权限
+// ---------------------------------------------------------------------------
+class _StorageCard extends StatefulWidget {
+  const _StorageCard();
+
+  @override
+  State<_StorageCard> createState() => _StorageCardState();
+}
+
+class _StorageCardState extends State<_StorageCard> with WidgetsBindingObserver {
+  bool? _granted;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final g = await AppState.I.storageGranted();
+    if (!mounted) return;
+    setState(() => _granted = g);
+    if (g) {
+      await AppState.I.refreshAll();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dirs = <String>[
+      '/sdcard/Android/data/com.byxiake.clone/files/builtin',
+      '/sdcard/ByXiaKe',
+      '/sdcard/安卓侠客',
+      '/sdcard/分析2',
+    ];
+
+    return ListenableBuilder(
+      listenable: AppState.I,
+      builder: (context, _) {
+        final external = AppState.I.builtinApks.where((e) => e.external).length;
+        final inApk = AppState.I.builtinApks.where((e) => !e.external).length;
+        return GlassCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Icon(
+                    _granted == true ? Icons.folder_open_rounded : Icons.folder_off_rounded,
+                    size: 18,
+                    color: _granted == true
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.error,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _granted == true
+                          ? '已获得文件访问权限，可直接读取手机目录'
+                          : '未获得文件访问权限，只能识别 APK 内置的安装包',
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '用 MT 管理器把 APK 放进下面任意一个目录即可（放好后来这里点「重新扫描」）：',
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.5,
+                  color: theme.colorScheme.onSurface.withOpacity(0.65),
+                ),
+              ),
+              const SizedBox(height: 8),
+              ...dirs.map(
+                (d) => Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Container(
+                        margin: const EdgeInsets.only(top: 6),
+                        width: 4,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: SelectableText(
+                          d,
+                          style: const TextStyle(fontSize: 11.5, fontFamily: 'monospace'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'APK 内置 assets/builtin：$inApk 个 · 手机目录：$external 个',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: theme.colorScheme.onSurface.withOpacity(0.6),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: GradientButton(
+                      label: _granted == true ? '已授权' : '授予文件访问权限',
+                      icon: Icons.security_rounded,
+                      onPressed: _granted == true
+                          ? null
+                          : () async {
+                              await AppState.I.requestStorage();
+                            },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: GradientButton(
+                      label: '重新扫描',
+                      icon: Icons.refresh_rounded,
+                      onPressed: () async {
+                        await AppState.I.refreshAll();
+                        await _refresh();
+                        if (!context.mounted) return;
+                        toast(context, '已重新扫描手机目录');
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 引擎日志卡片
+// ---------------------------------------------------------------------------
+class _LogCard extends StatelessWidget {
+  const _LogCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GlassCard(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              color: theme.colorScheme.primary.withOpacity(0.13),
+            ),
+            child: Icon(Icons.bug_report_outlined, color: theme.colorScheme.primary),
+          ),
+          const SizedBox(width: 14),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('引擎运行日志', style: TextStyle(fontWeight: FontWeight.w800)),
+                SizedBox(height: 3),
+                Text(
+                  '分身启动失败时，这里能看到具体是哪一步出错',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final log = await AppState.I.fetchEngineLog();
+              if (!context.mounted) return;
+              await showDialog<void>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('引擎运行日志'),
+                  content: SizedBox(
+                    width: double.maxFinite,
+                    height: 420,
+                    child: SingleChildScrollView(
+                      child: SelectableText(
+                        log.isEmpty ? '（暂无日志）' : log,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          height: 1.5,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ),
+                  ),
+                  actions: <Widget>[
+                    TextButton(
+                      onPressed: () async {
+                        await AppState.I.clearEngineLog();
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                      child: const Text('清空'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('关闭'),
+                    ),
+                  ],
+                ),
+              );
+            },
+            child: const Text('查看'),
+          ),
+        ],
+      ),
     );
   }
 }

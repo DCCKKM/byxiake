@@ -24,24 +24,33 @@ object ActivityAttach {
         activity: Activity,
         host: Activity,
         context: Context,
-        intent: Intent
+        intent: Intent,
+        application: Application
     ): Boolean {
         HiddenApi.bypass()
 
         val methods = Activity::class.java.declaredMethods.filter {
             it.name == "attach" && it.parameterTypes.size >= 11
         }
-        if (methods.isEmpty()) return false
+        if (methods.isEmpty()) {
+            EngineLog.log("Attach", "没有找到 Activity.attach 方法")
+            return false
+        }
 
         for (m in methods) {
             m.isAccessible = true
-            val args = buildArgs(m.parameterTypes, host, context, intent)
+            val args = buildArgs(m.parameterTypes, host, context, intent, application)
             try {
                 m.invoke(activity, *args)
                 applyResources(activity, context)
+                EngineLog.log("Attach", "attach 成功，参数数=${m.parameterTypes.size}")
                 return true
             } catch (t: Throwable) {
-                // 尝试下一个重载
+                val cause = (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t
+                EngineLog.log(
+                    "Attach",
+                    "attach 失败(参数数=${m.parameterTypes.size}): ${cause.javaClass.name}: ${cause.message}"
+                )
             }
         }
         return false
@@ -51,7 +60,8 @@ object ActivityAttach {
         types: Array<Class<*>>,
         host: Activity,
         context: Context,
-        intent: Intent
+        intent: Intent,
+        application: Application
     ): Array<Any?> {
         var binderIndex = 0
         return Array(types.size) { i ->
@@ -66,7 +76,7 @@ object ActivityAttach {
                 }
                 t == Int::class.javaPrimitiveType || t == Integer::class.java -> 0
                 t == Boolean::class.javaPrimitiveType || t == java.lang.Boolean::class.java -> false
-                t == Application::class.java -> host.application
+                t == Application::class.java -> application
                 t == Intent::class.java -> intent
                 t == ActivityInfo::class.java -> activityInfo(context, intent)
                 t == CharSequence::class.java -> intent.component?.className ?: ""

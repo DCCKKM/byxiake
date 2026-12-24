@@ -245,11 +245,33 @@ class AppState extends ChangeNotifier {
     await refreshAll();
   }
 
+  /// 返回 null 表示已成功拉起启动流程；否则返回失败原因
   Future<String?> launchInstance(String id) async {
     final r = await Bridge.launchInstance(id);
-    if (r['error'] != null) return r['error'].toString();
-    final msg = r['message']?.toString();
-    return (msg == null || msg.isEmpty) ? null : msg;
+    if (r['error'] != null) {
+      final e = r['error'].toString();
+      return e.isEmpty ? '启动失败' : e;
+    }
+    return null;
+  }
+
+  /// 读取引擎日志
+  Future<String> fetchEngineLog() async {
+    final r = await Bridge.engineLog();
+    return (r['log'] ?? '').toString();
+  }
+
+  Future<void> clearEngineLog() async {
+    await Bridge.clearEngineLog();
+  }
+
+  Future<bool> storageGranted() async {
+    final r = await Bridge.storageGranted();
+    return r['granted'] == true;
+  }
+
+  Future<void> requestStorage() async {
+    await Bridge.requestStorage();
   }
 
   Future<void> removePlugin(String packageName) async {

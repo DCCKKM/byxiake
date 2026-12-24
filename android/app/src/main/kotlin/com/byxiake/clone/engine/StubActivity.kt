@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.Toast
 
 import com.byxiake.clone.plugin.PluginManager
 import com.byxiake.clone.plugin.PluginParser
@@ -19,8 +20,7 @@ import java.lang.reflect.Method
  * 在沙箱环境里创建插件 Activity，并把后者的视图接管过来显示，
  * 同时把生命周期回调转发给插件 Activity。
  *
- * 注意：Activity 的 onCreate/onResume 等是 protected 方法，
- * 不能直接在另一个实例上调用，因此这里通过反射转发。
+ * 任何一步失败都会写日志（设置 → 引擎日志可查看）并弹出 Toast 说明原因。
  */
 open class BaseStubActivity : Activity() {
 
@@ -36,14 +36,16 @@ open class BaseStubActivity : Activity() {
         val target: Intent? = launchIntent?.getParcelableExtra(HookManager.EXTRA_TARGET)
         val instanceId = launchIntent?.getStringExtra(HookManager.EXTRA_INSTANCE)
         if (target == null || instanceId == null) {
-            finish()
+            fail("缺少目标 Intent / 分身 ID")
             return
         }
+
+        EngineLog.log("Stub", "开始启动 instance=$instanceId target=${target.component}")
 
         val instance = PluginManager.findInstance(instanceId)
         val plugin = instance?.let { PluginManager.findPlugin(it.packageName) }
         if (instance == null || plugin == null) {
-            finish()
+            fail("找不到分身或插件记录")
             return
         }
 
@@ -55,22 +57,33 @@ open class BaseStubActivity : Activity() {
 
         val act = instantiate(className, ctx)
         if (act == null) {
-            finish()
+            fail("无法创建插件 Activity：$className")
             return
         }
         pluginActivity = act
 
-        if (!ActivityAttach.attach(act, this, ctx, target)) {
-            finish()
+        // 1) 创建插件自己的 Application
+        val app = try {
+            ShadowApp.ensure(ctx)
+        } catch (t: Throwable) {
+            EngineLog.log("Stub", "ShadowApp 异常: ${t.javaClass.simpleName}: ${t.message}")
+            application
+        }
+
+        // 2) 反射 attach
+        if (!ActivityAttach.attach(act, this, ctx, target, app)) {
+            fail("Activity.attach 失败（隐藏 API 受限或版本不兼容）")
             return
         }
 
+        // 3) onCreate
         if (!life(act, "onCreate", Bundle::class.java to savedInstanceState)) {
-            finish()
+            fail("插件 Activity.onCreate 抛异常，详见引擎日志")
             return
         }
 
         adoptContentView(act)
+        EngineLog.log("Stub", "启动成功：${plugin.label} → $className")
     }
 
     /** 把插件 Activity 的视图接管到当前窗口 */
@@ -81,18 +94,34 @@ open class BaseStubActivity : Activity() {
             parent?.removeView(decor)
             setContentView(decor)
         } catch (t: Throwable) {
-            // 接管失败时保持空内容，不崩溃
+            EngineLog.log("Stub", "接管视图失败: ${t.javaClass.simpleName}: ${t.message}")
         }
+    }
+
+    private fun fail(reason: String) {
+        EngineLog.log("Stub", "启动失败: $reason")
+        try {
+            Toast.makeText(applicationContext, "分身启动失败：$reason", Toast.LENGTH_LONG).show()
+        } catch (t: Throwable) {
+        }
+        finish()
     }
 
     private fun instantiate(className: String, ctx: ShadowContext): Activity? {
         return try {
             val cls = Class.forName(className, true, ctx.classLoader)
-            if (!Activity::class.java.isAssignableFrom(cls)) return null
+            if (!Activity::class.java.isAssignableFrom(cls)) {
+                EngineLog.log("Stub", "目标不是 Activity：$className")
+                return null
+            }
             val ctor = cls.getDeclaredConstructor()
             ctor.isAccessible = true
             ctor.newInstance() as Activity
         } catch (t: Throwable) {
+            EngineLog.log(
+                "Stub",
+                "实例化异常 ${t.javaClass.simpleName}: ${t.message}"
+            )
             null
         }
     }
@@ -103,12 +132,21 @@ open class BaseStubActivity : Activity() {
     private fun life(act: Activity, name: String, vararg spec: Pair<Class<*>, Any?>): Boolean {
         return try {
             val types = Array<Class<*>>(spec.size) { spec[it].first }
-            val m = findMethod(act.javaClass, name, types) ?: return false
+            val m = findMethod(act.javaClass, name, types)
+            if (m == null) {
+                EngineLog.log("Stub", "未找到方法 $name")
+                return false
+            }
             m.isAccessible = true
             val args = Array<Any?>(spec.size) { spec[it].second }
             m.invoke(act, *args)
             true
         } catch (t: Throwable) {
+            val cause = (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t
+            EngineLog.log(
+                "Stub",
+                "$name 抛异常: ${cause.javaClass.name}: ${cause.message}"
+            )
             false
         }
     }

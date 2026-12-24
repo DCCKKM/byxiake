@@ -15,7 +15,8 @@ data class PluginInfo(
     val abis: List<String>,
     val builtin: Boolean,
     val assetName: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val applicationClass: String = ""
 ) {
     fun toJson(): JSONObject {
         val o = JSONObject()
@@ -30,6 +31,7 @@ data class PluginInfo(
         o.put("builtin", builtin)
         o.put("assetName", assetName)
         o.put("sizeBytes", sizeBytes)
+        o.put("applicationClass", applicationClass)
         return o
     }
 
@@ -51,7 +53,8 @@ data class PluginInfo(
                 abis = abis,
                 builtin = o.optBoolean("builtin"),
                 assetName = o.optString("assetName"),
-                sizeBytes = o.optLong("sizeBytes")
+                sizeBytes = o.optLong("sizeBytes"),
+                applicationClass = o.optString("applicationClass")
             )
         }
     }

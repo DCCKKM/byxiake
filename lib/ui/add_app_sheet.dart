@@ -314,7 +314,7 @@ class _AddAppSheetState extends State<_AddAppSheet>
       return const EmptyState(
         icon: Icons.inventory_2_outlined,
         title: '未发现内置安装包',
-        message: '把 APK 放到工程目录 assets/builtin/ 下\n（或 android/app/src/main/assets/builtin/），\n重新构建即可自动识别。',
+        message: '两种方式都可以：\n\n① 用 MT 管理器把 APK 放进\n/sdcard/分析2 、/sdcard/ByXiaKe\n或 /sdcard/Android/data/com.byxiake.clone/files/builtin\n（首次需在设置里授予「所有文件访问」权限）\n\n② 构建前放到工程 assets/builtin/ 目录，重新打包即可。',
       );
     }
     return ListView.separated(
@@ -372,14 +372,24 @@ class _AddAppSheetState extends State<_AddAppSheet>
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: <Widget>[
+                        if (apk.external)
+                          const Pill('手机目录', color: Color(0xFF2F80ED)),
+                        if (apk.external) const SizedBox(width: 6),
+                        if (apk.sizeLabel.isNotEmpty)
+                          Pill(apk.sizeLabel, color: const Color(0xFF8E44AD)),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
                     Text(
                       apk.asset,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                        fontSize: 10.5,
+                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.45),
                       ),
                     ),
                   ],

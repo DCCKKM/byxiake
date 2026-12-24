@@ -34,6 +34,8 @@ class _AppDetailPageState extends State<AppDetailPage> {
     if (!mounted) return;
     if (err != null) {
       toast(context, err, error: true);
+    } else {
+      toast(context, '已启动 ${inst.displayLabel}');
     }
   }
 
@@ -79,6 +81,37 @@ class _AppDetailPageState extends State<AppDetailPage> {
     await AppState.I.removeInstance(inst.id);
     if (!mounted) return;
     toast(context, '已删除');
+  }
+
+  Future<void> _showLog() async {
+    final log = await AppState.I.fetchEngineLog();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('分身引擎日志'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 420,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              log.isEmpty ? '（暂无日志）' : log,
+              style: const TextStyle(fontSize: 11.5, height: 1.5, fontFamily: 'monospace'),
+            ),
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () async {
+              await AppState.I.clearEngineLog();
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('清空'),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('关闭')),
+        ],
+      ),
+    );
   }
 
   Future<void> _removePlugin() async {
@@ -128,6 +161,11 @@ class _AppDetailPageState extends State<AppDetailPage> {
           appBar: AppBar(
             title: Text(plugin.label, overflow: TextOverflow.ellipsis),
             actions: <Widget>[
+              IconButton(
+                tooltip: '引擎日志',
+                onPressed: _showLog,
+                icon: const Icon(Icons.bug_report_outlined),
+              ),
               IconButton(
                 tooltip: '移除应用',
                 onPressed: _removePlugin,

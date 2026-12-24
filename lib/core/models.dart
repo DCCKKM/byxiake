@@ -219,12 +219,26 @@ class BuiltinApk {
   final String asset;
   final String name;
   final int size;
+  final bool external;
 
-  const BuiltinApk({required this.asset, required this.name, this.size = 0});
+  const BuiltinApk({
+    required this.asset,
+    required this.name,
+    this.size = 0,
+    this.external = false,
+  });
 
   factory BuiltinApk.fromMap(Map<String, dynamic> m) => BuiltinApk(
         asset: _asStr(m['asset']),
         name: _asStr(m['name']),
         size: _asInt(m['size']),
+        external: m['external'] == true,
       );
+
+  String get sizeLabel {
+    if (size <= 0) return '';
+    final mb = size / 1024 / 1024;
+    if (mb < 1) return '${(size / 1024).toStringAsFixed(0)} KB';
+    return '${mb.toStringAsFixed(1)} MB';
+  }
 }

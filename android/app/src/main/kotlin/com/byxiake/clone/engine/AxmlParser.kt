@@ -23,6 +23,7 @@ object AxmlParser {
     class Result {
         var packageName: String? = null
         var launcher: String? = null
+        var applicationClass: String? = null
         val activities: MutableList<String> = ArrayList()
     }
 
@@ -93,6 +94,9 @@ object AxmlParser {
                             curActivity = attr(raw = false, name = "name", buf = buf, strings = strings, resIds = resIds, chunkPos = pos, attrStart = attrStart, attrSize = attrSize, attrCount = attrCount)
                             hasMain = false
                             hasLauncher = false
+                        }
+                        "application" -> {
+                            res.applicationClass = attr(raw = false, name = "name", buf = buf, strings = strings, resIds = resIds, chunkPos = pos, attrStart = attrStart, attrSize = attrSize, attrCount = attrCount)
                         }
                         "action" -> {
                             val n = attr(raw = false, name = "name", buf = buf, strings = strings, resIds = resIds, chunkPos = pos, attrStart = attrStart, attrSize = attrSize, attrCount = attrCount)

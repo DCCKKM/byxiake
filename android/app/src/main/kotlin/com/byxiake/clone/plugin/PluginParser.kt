@@ -21,7 +21,8 @@ object PluginParser {
         val versionCode: Long,
         val launchActivity: String,
         val abis: List<String>,
-        val icon: Drawable?
+        val icon: Drawable?,
+        val applicationClass: String
     )
 
     fun parse(context: Context, apkPath: String): Parsed? {
@@ -60,7 +61,8 @@ object PluginParser {
             versionCode = archive.longVersionCode,
             launchActivity = normalizeComponent(archive.packageName ?: "", launch),
             abis = readAbis(apkPath),
-            icon = icon
+            icon = icon,
+            applicationClass = normalizeComponent(archive.packageName ?: "", axml?.applicationClass ?: "")
         )
     }
 

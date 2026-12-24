@@ -10,6 +10,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 
 import com.byxiake.clone.engine.CloneEngine
+import com.byxiake.clone.engine.EngineLog
 import com.byxiake.clone.plugin.CloneInstance
 import com.byxiake.clone.plugin.PluginInfo
 import com.byxiake.clone.plugin.PluginManager
@@ -68,6 +69,13 @@ class BridgeChannel(private val activity: Activity) : MethodChannel.MethodCallHa
                 "importApkFromUri" -> importApkFromUri(call, result)
                 "importApkFromPath" -> importApkFromPath(call, result)
                 "importInstalledPkg" -> importInstalledPkg(call, result)
+                "engineLog" -> result.success(mapOf("log" to EngineLog.dump()))
+                "clearEngineLog" -> {
+                    EngineLog.clear()
+                    result.success(mapOf("ok" to true))
+                }
+                "storageGranted" -> result.success(mapOf("granted" to storageGranted()))
+                "requestStorage" -> requestStorage(result)
                 "pickApk" -> pickApk(result)
                 "pickImage" -> pickImage(result)
                 "saveBrandIcon" -> saveBrandIcon(call, result)
@@ -181,7 +189,12 @@ class BridgeChannel(private val activity: Activity) : MethodChannel.MethodCallHa
 
     private fun builtinApks(): List<Map<String, Any>> =
         PluginManager.listBuiltinAssets().map {
-            mapOf("asset" to it.asset, "name" to it.name, "size" to it.size)
+            mapOf(
+                "asset" to it.spec,
+                "name" to it.name,
+                "size" to it.size,
+                "external" to it.external
+            )
         }
 
     // ------------------------------------------------------------ 实例操作
@@ -226,7 +239,7 @@ class BridgeChannel(private val activity: Activity) : MethodChannel.MethodCallHa
     private fun importBuiltin(call: MethodCall, result: MethodChannel.Result) {
         val asset = call.argument<String>("asset") ?: ""
         val count = call.argument<Int>("count") ?: 1
-        val plugin = PluginManager.installFromAsset(asset)
+        val plugin = PluginManager.installFromSpec(asset)
         if (plugin == null) {
             result.success(mapOf("error" to "内置安装包解析失败：$asset"))
             return
@@ -465,6 +478,45 @@ class BridgeChannel(private val activity: Activity) : MethodChannel.MethodCallHa
             result.success(mapOf("ok" to true))
         } catch (t: Throwable) {
             result.success(mapOf("error" to "无法打开链接"))
+        }
+    }
+
+    // ------------------------------------------------------------ 存储权限 / 日志
+
+    private fun storageGranted(): Boolean {
+        return try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.os.Environment.isExternalStorageManager()
+            } else if (android.os.Build.VERSION.SDK_INT >= 23) {
+                activity.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) ==
+                    PackageManager.PERMISSION_GRANTED
+            } else {
+                true
+            }
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
+    private fun requestStorage(result: MethodChannel.Result) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val i = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
+                i.data = Uri.parse("package:${activity.packageName}")
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                activity.startActivity(i)
+            } else {
+                activity.requestPermissions(
+                    arrayOf(
+                        android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                        android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+                    ),
+                    2001
+                )
+            }
+            result.success(mapOf("ok" to true))
+        } catch (t: Throwable) {
+            result.success(mapOf("error" to (t.message ?: "无法打开授权页面")))
         }
     }
 }

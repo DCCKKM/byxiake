@@ -177,7 +177,8 @@ object PluginManager {
             abis = parsed.abis,
             builtin = builtin,
             assetName = assetName,
-            sizeBytes = dest.length()
+            sizeBytes = dest.length(),
+            applicationClass = parsed.applicationClass
         )
         plugins[parsed.packageName] = plugin
         save()
@@ -312,33 +313,103 @@ object PluginManager {
 
     // ------------------------------------------------------------ 内置 APK 列表
 
-    class BuiltinEntry(val asset: String, val name: String, val size: Long)
+    /**
+     * spec 可以是两种形式：
+     *   - "builtin/xxx.apk"   → APK 内 assets 里的内置安装包
+     *   - "/sdcard/xxx.apk"   → 手机存储里的实体文件（MT 管理器手动放入）
+     */
+    class BuiltinEntry(
+        val spec: String,
+        val name: String,
+        val size: Long,
+        val external: Boolean
+    )
 
     fun listBuiltinAssets(): List<BuiltinEntry> {
         val out = ArrayList<BuiltinEntry>()
+        val seen = HashSet<String>()
+
+        // 1) APK 内置 assets
         for (dir in listOf("builtin", "flutter_assets/assets/builtin")) {
             try {
                 val names = app.assets.list(dir) ?: continue
                 for (n in names) {
                     if (!n.lowercase().endsWith(".apk")) continue
                     val asset = "$dir/$n"
-                    val size = try {
-                        app.assets.openFd(asset).use { it.length }
-                    } catch (t: Throwable) {
-                        try {
-                            app.assets.open(asset).use { s -> var c = 0L; val buf = ByteArray(8192)
-                                while (true) { val r = s.read(buf); if (r < 0) break; c += r }; c }
-                        } catch (t2: Throwable) {
-                            0L
-                        }
-                    }
-                    if (out.none { it.name == n }) out.add(BuiltinEntry(asset, n, size))
+                    val size = assetSize(asset)
+                    if (seen.add(n)) out.add(BuiltinEntry(asset, n, size, false))
                 }
             } catch (t: Throwable) {
                 // assets 目录不存在时忽略
             }
         }
+
+        // 2) 手机存储里的实体 APK（MT 管理器手动放入即可被识别）
+        for (dir in scanDirs()) {
+            try {
+                if (!dir.exists() || !dir.isDirectory) continue
+                val files = dir.listFiles() ?: continue
+                for (f in files) {
+                    if (!f.isFile) continue
+                    if (!f.name.lowercase().endsWith(".apk")) continue
+                    if (seen.add(f.name)) out.add(BuiltinEntry(f.absolutePath, f.name, f.length(), true))
+                }
+            } catch (t: Throwable) {
+                // 没有存储权限或无该目录时忽略
+            }
+        }
         return out
+    }
+
+    /** 内置 APK 的外部扫描目录 */
+    fun scanDirs(): List<File> {
+        val out = ArrayList<File>()
+        try {
+            app.getExternalFilesDir("builtin")?.let { out.add(it) }
+        } catch (t: Throwable) {
+        }
+        try {
+            val root = android.os.Environment.getExternalStorageDirectory()
+            for (name in listOf("ByXiaKe", "安卓侠客", "分析2")) {
+                out.add(File(root, name))
+            }
+        } catch (t: Throwable) {
+        }
+        try {
+            out.add(File(app.filesDir, "builtin"))
+        } catch (t: Throwable) {
+        }
+        return out
+    }
+
+    private fun assetSize(asset: String): Long {
+        return try {
+            app.assets.openFd(asset).use { it.length }
+        } catch (t: Throwable) {
+            try {
+                var c = 0L
+                app.assets.open(asset).use { s ->
+                    val buf = ByteArray(8192)
+                    while (true) {
+                        val r = s.read(buf)
+                        if (r < 0) break
+                        c += r
+                    }
+                }
+                c
+            } catch (t2: Throwable) {
+                0L
+            }
+        }
+    }
+
+    /** 按 spec 安装：assets 内置或手机存储文件 */
+    fun installFromSpec(spec: String): PluginInfo? {
+        return if (spec.startsWith("/")) {
+            installFromFile(File(spec), builtin = true)
+        } else {
+            installFromAsset(spec)
+        }
     }
 
     // ------------------------------------------------------------ 工具

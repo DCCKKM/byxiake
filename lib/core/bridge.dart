@@ -114,6 +114,19 @@ class Bridge {
 
   static Future<Map<String, dynamic>> launchIcons() => _call('launchIcons');
 
+  // ---------------------------------------------------------------- 日志 / 存储
+
+  /// 引擎运行日志（用于排查启动失败）
+  static Future<Map<String, dynamic>> engineLog() => _call('engineLog');
+
+  static Future<Map<String, dynamic>> clearEngineLog() => _call('clearEngineLog');
+
+  /// 是否已获得"所有文件访问"权限
+  static Future<Map<String, dynamic>> storageGranted() => _call('storageGranted');
+
+  /// 申请存储权限（Android 11+ 跳到"所有文件访问"设置页）
+  static Future<Map<String, dynamic>> requestStorage() => _call('requestStorage');
+
   // ---------------------------------------------------------------- 其他
 
   static Future<Map<String, dynamic>> openExternal(String url) =>

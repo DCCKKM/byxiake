@@ -25,8 +25,10 @@ object CloneEngine {
     fun init(context: Context) {
         if (initialized) return
         initialized = true
+        EngineLog.init(context)
         PluginManager.init(context)
         HiddenApi.bypass()
+        EngineLog.log("Engine", "引擎初始化完成 sdk=${DeviceUtil.sdkInt()}")
     }
 
     fun hooks(): List<String> = HookManager.hooks()
@@ -76,11 +78,19 @@ object CloneEngine {
         stub.putExtra(HookManager.EXTRA_TARGET, target)
         stub.putExtra(HookManager.EXTRA_INSTANCE, instance.id)
 
+        EngineLog.log(
+            "Engine",
+            "launch instance=${instance.id} pkg=${plugin.packageName} act=${plugin.launchActivity} " +
+                "abi=${plugin.abis} app=${plugin.applicationClass}"
+        )
+
         return try {
             host.startActivity(stub)
             null
         } catch (t: Throwable) {
-            "启动失败：${t.message ?: t.javaClass.simpleName}"
+            val msg = "启动失败：${t.message ?: t.javaClass.simpleName}"
+            EngineLog.log("Engine", msg)
+            msg
         }
     }
 }

@@ -48,7 +48,7 @@ class ShadowContext(
 
     override fun getClassLoader(): ClassLoader = classLoaderRef
 
-    override fun getApplicationContext(): Context = this
+    override fun getApplicationContext(): Context = ShadowApp.ensure(this)
 
     // ------------------------------------------------------------ 资源
 
