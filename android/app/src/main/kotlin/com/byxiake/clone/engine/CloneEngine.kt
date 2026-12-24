@@ -65,7 +65,9 @@ object CloneEngine {
 
         val loadErr = PluginManager.loadErrorOf(plugin.packageName)
         if (loadErr.isNotEmpty()) {
-            return "该应用无法分身：启动组件加载失败（多为加固壳或缺少 split APK）—— $loadErr"
+            // 预检失败不再拦死：加固壳会在插件 Application.onCreate 里解壳，
+            // 解壳后可能出现新的 dex，因此仍然让它尝试启动。
+            EngineLog.log("Engine", "预检提示（不阻止启动）: $loadErr")
         }
 
         abiProblem(plugin)?.let { return it }

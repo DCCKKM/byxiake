@@ -114,6 +114,26 @@ class Bridge {
 
   static Future<Map<String, dynamic>> launchIcons() => _call('launchIcons');
 
+  // ---------------------------------------------------------------- 系统分身（工作资料）
+
+  /// 工作资料状态：是否设备管理员 / 是否已创建 / adb 命令
+  static Future<Map<String, dynamic>> profileState() => _call('profileState');
+
+  static Future<Map<String, dynamic>> profileCreate() => _call('profileCreate');
+
+  static Future<Map<String, dynamic>> profileRemove() => _call('profileRemove');
+
+  /// 把本机已安装应用装进工作资料
+  static Future<Map<String, dynamic>> profileInstall(String packageName) =>
+      _call('profileInstall', {'packageName': packageName});
+
+  /// 工作资料里已安装的应用
+  static Future<Map<String, dynamic>> profileApps() => _call('profileApps');
+
+  /// 在工作资料里启动应用
+  static Future<Map<String, dynamic>> profileLaunch(String packageName) =>
+      _call('profileLaunch', {'packageName': packageName});
+
   // ---------------------------------------------------------------- 日志 / 存储
 
   /// 引擎运行日志（用于排查启动失败）

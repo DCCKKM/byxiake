@@ -63,6 +63,16 @@ open class BaseStubActivity : Activity() {
             application
         }
 
+        // 1.5) 加固壳解壳后可能在沙箱里生成新的 dex，扫描并挂进类加载器
+        try {
+            val cl = ctx.classLoader
+            if (cl is PluginClassLoader) {
+                cl.scanSandbox(PluginManager.sandboxDir(instance))
+            }
+        } catch (t: Throwable) {
+            EngineLog.log("Stub", "扫描解壳 dex 失败: ${t.javaClass.simpleName}: ${t.message}")
+        }
+
         // 2) 创建插件 Activity（依次尝试多个类加载器）
         val act = instantiate(className, ctx, app)
         if (act == null) {

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/bridge.dart';
 import '../core/constants.dart';
+import 'profile_page.dart';
 import 'theme/app_theme.dart';
 import 'website_page.dart';
 import 'widgets/app_widgets.dart';
@@ -387,6 +388,45 @@ class SettingsPage extends StatelessWidget {
                     _row(context, '32位支持', st.device.support32 ? '支持' : '不支持（仅可运行64位应用）'),
                     _row(context, '64位支持', st.device.support64 ? '支持' : '不支持'),
                     _row(context, '设备型号', '${st.device.brand} ${st.device.model}'),
+                  ],
+                ),
+              ),
+
+              // ------------------------------------------------ 系统分身
+              const SectionHeader('系统分身（微信 / 加固应用）'),
+              GlassCard(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: <Widget>[
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        color: const Color(0xFF00B894).withOpacity(0.14),
+                      ),
+                      child: const Icon(Icons.account_box_rounded, color: Color(0xFF00B894)),
+                    ),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text('工作资料引擎', style: TextStyle(fontWeight: FontWeight.w800)),
+                          SizedBox(height: 3),
+                          Text(
+                            '微信、加固包等走系统级双开，不虚拟化，100% 原生运行',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const ProfilePage()),
+                      ),
+                      child: const Text('进入'),
+                    ),
                   ],
                 ),
               ),

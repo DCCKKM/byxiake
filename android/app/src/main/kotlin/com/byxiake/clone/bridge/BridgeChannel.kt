@@ -15,6 +15,7 @@ import com.byxiake.clone.plugin.CloneInstance
 import com.byxiake.clone.plugin.PluginInfo
 import com.byxiake.clone.plugin.PluginManager
 import com.byxiake.clone.plugin.PluginParser
+import com.byxiake.clone.profile.ProfileManager
 import com.byxiake.clone.util.DeviceUtil
 
 import io.flutter.plugin.common.MethodCall
@@ -76,6 +77,16 @@ class BridgeChannel(private val activity: Activity) : MethodChannel.MethodCallHa
                 }
                 "storageGranted" -> result.success(mapOf("granted" to storageGranted()))
                 "requestStorage" -> requestStorage(result)
+                "profileState" -> result.success(ProfileManager.state(activity))
+                "profileCreate" -> result.success(ProfileManager.createProfile(activity))
+                "profileRemove" -> result.success(ProfileManager.removeProfile(activity))
+                "profileInstall" -> result.success(
+                    ProfileManager.installToProfile(activity, call.argument<String>("packageName") ?: "")
+                )
+                "profileApps" -> result.success(mapOf("apps" to ProfileManager.profileApps(activity)))
+                "profileLaunch" -> result.success(
+                    ProfileManager.launchInProfile(activity, call.argument<String>("packageName") ?: "")
+                )
                 "pickApk" -> pickApk(result)
                 "pickImage" -> pickImage(result)
                 "saveBrandIcon" -> saveBrandIcon(call, result)
