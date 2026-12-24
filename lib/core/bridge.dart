@@ -139,6 +139,9 @@ class Bridge {
   /// 引擎运行日志（用于排查启动失败）
   static Future<Map<String, dynamic>> engineLog() => _call('engineLog');
 
+  /// 最近一次启动失败原因（空串 = 没有失败）
+  static Future<Map<String, dynamic>> lastLaunchError() => _call('lastLaunchError');
+
   static Future<Map<String, dynamic>> clearEngineLog() => _call('clearEngineLog');
 
   /// 是否已获得"所有文件访问"权限

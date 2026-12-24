@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
+import '../core/bridge.dart';
 import '../core/models.dart';
 import 'widgets/app_widgets.dart';
 
@@ -34,9 +35,47 @@ class _AppDetailPageState extends State<AppDetailPage> {
     if (!mounted) return;
     if (err != null) {
       toast(context, err, error: true);
-    } else {
-      toast(context, '已启动 ${inst.displayLabel}');
+      await _showFailure(err);
+      return;
     }
+    toast(context, '已启动 ${inst.displayLabel}');
+
+    // 桩 Activity 是异步启动的：稍等片刻回读原生失败原因，失败就把日志弹出来
+    await Future<void>.delayed(const Duration(milliseconds: 1400));
+    if (!mounted) return;
+    final r = await Bridge.lastLaunchError();
+    final e = (r['error'] ?? '').toString();
+    if (e.isNotEmpty) {
+      toast(context, e, error: true);
+      await _showFailure(e);
+    }
+  }
+
+  /// 启动失败时把引擎日志尾部直接显示出来，方便定位（也方便截图反馈）
+  Future<void> _showFailure(String msg) async {
+    final log = await AppState.I.fetchEngineLog();
+    final lines = log.split('\n').where((e) => e.trim().isNotEmpty).toList();
+    final tail = lines.length > 24 ? lines.sublist(lines.length - 24).join('\n') : lines.join('\n');
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('分身启动失败'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 420,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              '$msg\n\n——— 引擎日志（最近 24 行）———\n$tail',
+              style: const TextStyle(fontSize: 11, height: 1.5, fontFamily: 'monospace'),
+            ),
+          ),
+        ),
+        actions: <Widget>[
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('知道了')),
+        ],
+      ),
+    );
   }
 
   Future<void> _rename(CloneInstance inst) async {

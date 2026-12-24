@@ -99,17 +99,39 @@ object ActivityAttach {
         }
     }
 
-    /** 用插件资源替换 Activity 自身的资源与主题 */
+    /** 用插件资源替换 Activity 自身的资源与主题（带多级兜底，任何一步失败都不中断） */
     private fun applyResources(activity: Activity, context: Context, themeRes: Int) {
         try {
             val res = context.resources
-            findField(Activity::class.java, "mResources")?.set(activity, res)
+            val field = findField(Activity::class.java, "mResources")
+            if (field != null) {
+                field.set(activity, res)
+                EngineLog.log("Attach", "mResources 替换成功")
+            } else {
+                EngineLog.log("Attach", "未找到 Activity.mResources 字段")
+            }
             findField(Activity::class.java, "mTheme")?.set(activity, null)
-            val id = if (themeRes != 0) themeRes else android.R.style.Theme_DeviceDefault
-            activity.setTheme(id)
-            EngineLog.log("Attach", "应用主题 0x${Integer.toHexString(id)}")
         } catch (t: Throwable) {
-            EngineLog.log("Attach", "应用主题失败: ${t.javaClass.simpleName}: ${t.message}")
+            EngineLog.log("Attach", "替换资源失败: ${t.javaClass.simpleName}: ${t.message}")
+        }
+
+        val candidates = intArrayOf(
+            themeRes,
+            android.R.style.Theme_DeviceDefault,
+            android.R.style.Theme_DeviceDefault_Light_NoActionBar
+        )
+        for (id in candidates) {
+            if (id == 0) continue
+            try {
+                activity.setTheme(id)
+                EngineLog.log("Attach", "应用主题 0x${Integer.toHexString(id)} 成功")
+                return
+            } catch (t: Throwable) {
+                EngineLog.log(
+                    "Attach",
+                    "应用主题 0x${Integer.toHexString(id)} 失败: ${t.javaClass.simpleName}: ${t.message}"
+                )
+            }
         }
     }
 

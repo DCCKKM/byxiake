@@ -21,13 +21,28 @@ object EngineLog {
     fun init(context: Context) {
         if (ready) return
         ready = true
+        // 优先写到「外部专属目录」，这样 MT 管理器能直接看到日志：
+        //   /sdcard/Android/data/com.byxiake.clone/files/engine.log
         try {
-            val dir = File(context.filesDir, "engine")
+            val ext = context.getExternalFilesDir(null)
+            val dir = ext ?: File(context.filesDir, "engine")
             if (!dir.exists()) dir.mkdirs()
             file = File(dir, "engine.log")
         } catch (t: Throwable) {
-            // 忽略
+            try {
+                val dir = File(context.filesDir, "engine")
+                if (!dir.exists()) dir.mkdirs()
+                file = File(dir, "engine.log")
+            } catch (t2: Throwable) {
+            }
         }
+    }
+
+    /** 日志文件绝对路径，供 UI 展示 */
+    fun filePath(): String = try {
+        file?.absolutePath ?: ""
+    } catch (t: Throwable) {
+        ""
     }
 
     @Synchronized

@@ -112,6 +112,7 @@ open class BaseStubActivity : Activity() {
 
     private fun fail(reason: String) {
         EngineLog.log("Stub", "启动失败: $reason")
+        CloneEngine.setError(reason)
         try {
             Toast.makeText(applicationContext, "分身启动失败：$reason", Toast.LENGTH_LONG).show()
         } catch (t: Throwable) {

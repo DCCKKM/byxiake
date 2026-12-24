@@ -81,8 +81,18 @@ class ShadowContext(
             val m = AssetManager::class.java.getDeclaredMethod("addAssetPath", String::class.java)
             m.isAccessible = true
             val cookie = m.invoke(am, plugin.apkPath)
-            if (cookie == null || cookie == 0) null else am
+            if (cookie == null || cookie == 0) {
+                EngineLog.log("Res", "addAssetPath 返回 0，插件资源不可用")
+                null
+            } else {
+                EngineLog.log("Res", "插件资源已加载 cookie=$cookie")
+                am
+            }
         } catch (t: Throwable) {
+            EngineLog.log(
+                "Res",
+                "创建插件 AssetManager 失败: ${t.javaClass.simpleName}: ${t.message}"
+            )
             null
         }
     }

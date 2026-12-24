@@ -70,7 +70,13 @@ class BridgeChannel(private val activity: Activity) : MethodChannel.MethodCallHa
                 "importApkFromUri" -> importApkFromUri(call, result)
                 "importApkFromPath" -> importApkFromPath(call, result)
                 "importInstalledPkg" -> importInstalledPkg(call, result)
-                "engineLog" -> result.success(mapOf("log" to EngineLog.dump()))
+                "engineLog" -> result.success(
+                    mapOf(
+                        "log" to EngineLog.dump(),
+                        "path" to EngineLog.filePath()
+                    )
+                )
+                "lastLaunchError" -> result.success(mapOf("error" to CloneEngine.lastError))
                 "clearEngineLog" -> {
                     EngineLog.clear()
                     result.success(mapOf("ok" to true))

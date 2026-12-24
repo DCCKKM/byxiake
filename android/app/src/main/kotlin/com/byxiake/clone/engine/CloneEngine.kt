@@ -22,6 +22,19 @@ object CloneEngine {
     @Volatile
     private var initialized = false
 
+    /** 最近一次启动失败的原因（空串 = 没有失败），供 Flutter 侧弹窗展示 */
+    @Volatile
+    var lastError: String = ""
+        private set
+
+    fun setError(msg: String) {
+        lastError = msg
+    }
+
+    fun clearError() {
+        lastError = ""
+    }
+
     fun init(context: Context) {
         if (initialized) return
         initialized = true
@@ -56,6 +69,7 @@ object CloneEngine {
 
     /** 启动一个分身实例，返回 null 表示成功 */
     fun launch(host: Activity, instance: CloneInstance): String? {
+        clearError()
         val plugin = PluginManager.findPlugin(instance.packageName)
             ?: return "该应用尚未导入分身引擎"
 
