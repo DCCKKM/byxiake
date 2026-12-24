@@ -1,7 +1,6 @@
 package com.byxiake.clone.engine;
 
 import android.app.Activity;
-import android.app.ActivityManager;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
@@ -18,6 +17,9 @@ import android.os.IBinder;
  * 注意：execStartActivity 在 SDK 中是 @hide 方法，
  * 这里用 Java 实现（不加 @Override）以兼容各版本编译；
  * 运行时按方法签名分派，可以被正确回调。
+ *
+ * 现代 Android（10 ~ 16）Activity.startActivityForResult 走的都是
+ * 7 参数版本，所以只需覆写这一个签名。
  */
 @SuppressWarnings("unused")
 public class ShadowInstrumentation extends Instrumentation {
@@ -36,19 +38,6 @@ public class ShadowInstrumentation extends Instrumentation {
             Intent intent,
             int requestCode,
             Bundle options) {
-
-        return execStartActivity(who, contextThread, token, target, intent, requestCode, options, null);
-    }
-
-    public ActivityResult execStartActivity(
-            Context who,
-            IBinder contextThread,
-            IBinder token,
-            Activity target,
-            Intent intent,
-            int requestCode,
-            Bundle options,
-            ActivityManager.UserHandle userHandle) {
 
         try {
             HookManager.INSTANCE.startFromPlugin(shadowContext, intent);
