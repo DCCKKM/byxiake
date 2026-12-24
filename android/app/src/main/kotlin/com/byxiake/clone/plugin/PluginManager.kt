@@ -16,7 +16,7 @@ import java.util.zip.ZipFile
  * 目录结构（全部位于应用私有目录，无需任何存储权限）：
  *   files/engine/engine_state.json
  *   files/engine/plugins/<pkg>/base.apk
- *   files/engine/plugins/<pkg>/lib/<abi>/*.so
+ *   files/engine/plugins/<pkg>/lib/<abi>/  （解压出来的 .so）
  *   files/engine/icons/<pkg>.png
  *   files/engine/sandbox/<pkg>/<instanceId>/{files,cache,code_cache,databases,shared_prefs}
  */

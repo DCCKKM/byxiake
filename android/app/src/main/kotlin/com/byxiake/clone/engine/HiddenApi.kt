@@ -12,6 +12,14 @@ object HiddenApi {
     @Volatile
     private var done = false
 
+    /** String[] 的 Class 对象（Kotlin 不允许 Array<String>::class 这种写法） */
+    private val stringArrayClass: Class<*> =
+        java.lang.reflect.Array.newInstance(String::class.java, 0).javaClass
+
+    /** Class[] 的 Class 对象 */
+    private val classArrayClass: Class<*> =
+        java.lang.reflect.Array.newInstance(Class::class.java, 0).javaClass
+
     fun bypass(): Boolean {
         if (done) return true
         done = true
@@ -31,10 +39,7 @@ object HiddenApi {
         return try {
             val vmRuntime = Class.forName("dalvik.system.VMRuntime")
             val runtime = vmRuntime.getDeclaredMethod("getRuntime").invoke(null)
-            val m = vmRuntime.getDeclaredMethod(
-                "setHiddenApiExemptions",
-                Array<String>::class.java
-            )
+            val m = vmRuntime.getDeclaredMethod("setHiddenApiExemptions", stringArrayClass)
             m.isAccessible = true
             m.invoke(runtime, arrayOf("L"))
             true
@@ -50,7 +55,7 @@ object HiddenApi {
             val getDeclaredMethod = Class::class.java.getDeclaredMethod(
                 "getDeclaredMethod",
                 String::class.java,
-                Array<Class<*>>::class.java
+                classArrayClass
             )
 
             val vmRuntimeClass = forName.invoke(null, "dalvik.system.VMRuntime") as Class<*>
@@ -60,7 +65,7 @@ object HiddenApi {
             val setExemptions = getDeclaredMethod.invoke(
                 vmRuntimeClass,
                 "setHiddenApiExemptions",
-                arrayOf<Class<*>>(Array<String>::class.java)
+                arrayOf<Class<*>>(stringArrayClass)
             ) as Method
 
             val runtime = getRuntime.invoke(null)

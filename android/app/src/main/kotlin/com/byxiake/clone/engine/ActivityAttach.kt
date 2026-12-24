@@ -1,11 +1,11 @@
 package com.byxiake.clone.engine
 
 import android.app.Activity
-import android.app.ActivityInfo
 import android.app.Application
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.IBinder
 import java.lang.reflect.Field

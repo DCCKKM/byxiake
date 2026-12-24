@@ -10,12 +10,17 @@ import android.view.WindowManager
 import com.byxiake.clone.plugin.PluginManager
 import com.byxiake.clone.plugin.PluginParser
 
+import java.lang.reflect.Method
+
 /**
  * 桩 Activity：宿主里真正被系统启动的组件。
  *
  * 它从 Intent 中取出真正的目标与分身 ID，
  * 在沙箱环境里创建插件 Activity，并把后者的视图接管过来显示，
  * 同时把生命周期回调转发给插件 Activity。
+ *
+ * 注意：Activity 的 onCreate/onResume 等是 protected 方法，
+ * 不能直接在另一个实例上调用，因此这里通过反射转发。
  */
 open class BaseStubActivity : Activity() {
 
@@ -60,9 +65,7 @@ open class BaseStubActivity : Activity() {
             return
         }
 
-        try {
-            act.onCreate(savedInstanceState)
-        } catch (t: Throwable) {
+        if (!life(act, "onCreate", Bundle::class.java to savedInstanceState)) {
             finish()
             return
         }
@@ -96,68 +99,78 @@ open class BaseStubActivity : Activity() {
 
     // ------------------------------------------------------------ 生命周期转发
 
+    /** 反射调用插件 Activity 的 protected 生命周期方法 */
+    private fun life(act: Activity, name: String, vararg spec: Pair<Class<*>, Any?>): Boolean {
+        return try {
+            val types = Array<Class<*>>(spec.size) { spec[it].first }
+            val m = findMethod(act.javaClass, name, types) ?: return false
+            m.isAccessible = true
+            val args = Array<Any?>(spec.size) { spec[it].second }
+            m.invoke(act, *args)
+            true
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
+    private fun findMethod(cls: Class<*>, name: String, types: Array<Class<*>>): Method? {
+        var c: Class<*>? = cls
+        while (c != null && c != Any::class.java) {
+            try {
+                return c.getDeclaredMethod(name, *types)
+            } catch (t: Throwable) {
+                c = c.superclass
+            }
+        }
+        return null
+    }
+
     override fun onStart() {
         super.onStart()
-        try {
-            pluginActivity?.onStart()
-        } catch (t: Throwable) {
-        }
+        pluginActivity?.let { life(it, "onStart") }
     }
 
     override fun onRestart() {
         super.onRestart()
-        try {
-            pluginActivity?.onRestart()
-        } catch (t: Throwable) {
-        }
+        pluginActivity?.let { life(it, "onRestart") }
     }
 
     override fun onResume() {
         super.onResume()
-        try {
-            pluginActivity?.onResume()
-        } catch (t: Throwable) {
-        }
+        pluginActivity?.let { life(it, "onResume") }
     }
 
     override fun onPause() {
-        try {
-            pluginActivity?.onPause()
-        } catch (t: Throwable) {
-        }
+        pluginActivity?.let { life(it, "onPause") }
         super.onPause()
     }
 
     override fun onStop() {
-        try {
-            pluginActivity?.onStop()
-        } catch (t: Throwable) {
-        }
+        pluginActivity?.let { life(it, "onStop") }
         super.onStop()
     }
 
     override fun onDestroy() {
-        try {
-            pluginActivity?.onDestroy()
-        } catch (t: Throwable) {
-        }
+        pluginActivity?.let { life(it, "onDestroy") }
         pluginActivity = null
         super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        try {
-            pluginActivity?.onSaveInstanceState(outState)
-        } catch (t: Throwable) {
-        }
+        pluginActivity?.let { life(it, "onSaveInstanceState", Bundle::class.java to outState) }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        try {
-            pluginActivity?.onActivityResult(requestCode, resultCode, data)
-        } catch (t: Throwable) {
+        pluginActivity?.let {
+            life(
+                it,
+                "onActivityResult",
+                Int::class.javaPrimitiveType!! to requestCode,
+                Int::class.javaPrimitiveType!! to resultCode,
+                Intent::class.java to data
+            )
         }
     }
 
