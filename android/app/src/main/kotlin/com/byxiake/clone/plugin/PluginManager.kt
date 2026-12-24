@@ -242,6 +242,7 @@ object PluginManager {
         if (!libDir.exists()) libDir.mkdirs()
         val abis = DeviceUtil.processAbis()
         try {
+            var count = 0
             ZipFile(apk).use { zip ->
                 val entries = zip.entries()
                 while (entries.hasMoreElements()) {
@@ -258,9 +259,12 @@ object PluginManager {
                     zip.getInputStream(e).use { input ->
                         FileOutputStream(target).use { out -> input.copyTo(out) }
                     }
+                    count++
                 }
             }
+            EngineLog.log("PluginMgr", "解压 native 库 ${plugin.packageName}: 本次 $count 个，可用 ABI=$abis")
         } catch (t: Throwable) {
+            EngineLog.log("PluginMgr", "解压 native 库失败: ${t.javaClass.simpleName}: ${t.message}")
             return null
         }
         return libDir

@@ -57,6 +57,7 @@ object ShadowApp {
             }
         } catch (t: Throwable) {
             EngineLog.log("ShadowApp", "attachBaseContext 失败: ${t.javaClass.simpleName}: ${t.message}")
+            EngineLog.logThrowable("ShadowApp", t)
         }
 
         try {

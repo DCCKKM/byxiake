@@ -133,16 +133,23 @@ class PluginClassLoader(
                 File(File(libRoot, primaryAbi()), soName)
             )
             for (c in candidates) {
-                if (c.exists()) return c.absolutePath
+                if (c.exists()) {
+                    EngineLog.log("Loader", "findLibrary($name) → ${c.absolutePath}")
+                    return c.absolutePath
+                }
             }
             libRoot.listFiles()?.forEach { abiDir ->
                 if (abiDir.isDirectory) {
                     val f = File(abiDir, soName)
-                    if (f.exists()) return f.absolutePath
+                    if (f.exists()) {
+                        EngineLog.log("Loader", "findLibrary($name) → ${f.absolutePath}")
+                        return f.absolutePath
+                    }
                 }
             }
+            EngineLog.log("Loader", "findLibrary($name) 未找到 ($soName)，回落系统查找")
         } catch (t: Throwable) {
-            // 忽略，继续走系统查找
+            EngineLog.log("Loader", "findLibrary($name) 异常: ${t.javaClass.simpleName}: ${t.message}")
         }
         return super.findLibrary(name)
     }

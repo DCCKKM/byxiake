@@ -47,6 +47,57 @@ class ShadowContext(
 
     private var themeCreated = false
     private var themeRef: Resources.Theme? = null
+    private var cachedAppInfo: android.content.pm.ApplicationInfo? = null
+
+    // ------------------------------------------------------------ 插件自身的包信息（加固壳强依赖）
+
+    /**
+     * 加固壳几乎都会读 base.getApplicationInfo().sourceDir / dataDir / nativeLibraryDir
+     * 来定位自己的 APK 和 .so。默认会拿到宿主的（com.byxiake.clone），
+     * 于是壳解壳失败 → UnsatisfiedLinkError / 解密失败。
+     */
+    override fun getApplicationInfo(): android.content.pm.ApplicationInfo {
+        cachedAppInfo?.let { return it }
+        var info: android.content.pm.ApplicationInfo? = null
+        try {
+            info = baseContext.packageManager
+                .getPackageArchiveInfo(plugin.apkPath, 0)?.applicationInfo
+        } catch (t: Throwable) {
+            EngineLog.log("ShadowCtx", "取插件 ApplicationInfo 失败: ${t.javaClass.simpleName}: ${t.message}")
+        }
+        if (info == null) info = baseContext.applicationInfo
+        info.sourceDir = plugin.apkPath
+        info.publicSourceDir = plugin.apkPath
+        try {
+            info.dataDir = sandboxRoot.absolutePath
+        } catch (t: Throwable) {
+        }
+        info.nativeLibraryDir = nativeLibDir().absolutePath
+        cachedAppInfo = info
+        EngineLog.log(
+            "ShadowCtx",
+            "ApplicationInfo: pkg=${info.packageName} src=${info.sourceDir} lib=${info.nativeLibraryDir}"
+        )
+        return info
+    }
+
+    /** 当前进程 ABI 对应的 native 库目录 */
+    private fun nativeLibDir(): File {
+        val abis = com.byxiake.clone.util.DeviceUtil.processAbis()
+        val abi = abis.firstOrNull() ?: "arm64-v8a"
+        val dir = File(File(PluginManager.pluginDir(plugin.packageName), "lib"), abi)
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    override fun getPackageCodePath(): String = plugin.apkPath
+
+    override fun getPackageResourcePath(): String = plugin.apkPath
+
+    override fun getDataDir(): File = sandboxRoot
+
+    override fun getObbDir(): File = sub("obb")
+
 
     // ------------------------------------------------------------ 包 / 类加载
 
