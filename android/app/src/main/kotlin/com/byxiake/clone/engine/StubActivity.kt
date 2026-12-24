@@ -55,14 +55,7 @@ open class BaseStubActivity : Activity() {
         val className = target.component?.className?.takeIf { it.isNotEmpty() }
             ?: PluginParser.normalizeComponent(plugin.packageName, plugin.launchActivity)
 
-        val act = instantiate(className, ctx)
-        if (act == null) {
-            fail("无法创建插件 Activity：$className")
-            return
-        }
-        pluginActivity = act
-
-        // 1) 创建插件自己的 Application
+        // 1) 先创建插件自己的 Application（加固包会在 Application 里解壳）
         val app = try {
             ShadowApp.ensure(ctx)
         } catch (t: Throwable) {
@@ -70,7 +63,15 @@ open class BaseStubActivity : Activity() {
             application
         }
 
-        // 2) 反射 attach
+        // 2) 创建插件 Activity（依次尝试多个类加载器）
+        val act = instantiate(className, ctx, app)
+        if (act == null) {
+            fail("无法创建插件 Activity：$className\n$instantiateError")
+            return
+        }
+        pluginActivity = act
+
+        // 3) 反射 attach
         if (!ActivityAttach.attach(act, this, ctx, target, app)) {
             fail("Activity.attach 失败（隐藏 API 受限或版本不兼容）")
             return
@@ -107,23 +108,75 @@ open class BaseStubActivity : Activity() {
         finish()
     }
 
-    private fun instantiate(className: String, ctx: ShadowContext): Activity? {
-        return try {
-            val cls = Class.forName(className, true, ctx.classLoader)
-            if (!Activity::class.java.isAssignableFrom(cls)) {
-                EngineLog.log("Stub", "目标不是 Activity：$className")
-                return null
+    private var instantiateError: String = ""
+
+    /**
+     * 创建插件 Activity。
+     * 依次尝试：影子类加载器 → 插件 Application 的类加载器 → 线程上下文类加载器，
+     * 这样加固壳（乐固/梆梆/360 等）在 Application 里换过类加载器时也有机会成功。
+     */
+    private fun instantiate(className: String, ctx: ShadowContext, app: android.app.Application): Activity? {
+        instantiateError = ""
+
+        val loaders = ArrayList<ClassLoader>()
+        try {
+            loaders.add(ctx.classLoader)
+        } catch (t: Throwable) {
+            EngineLog.log("Stub", "获取影子类加载器失败: ${t.javaClass.simpleName}: ${t.message}")
+        }
+        try {
+            app.javaClass.classLoader?.let { loaders.add(it) }
+        } catch (t: Throwable) {
+        }
+        try {
+            Thread.currentThread().contextClassLoader?.let { loaders.add(it) }
+        } catch (t: Throwable) {
+        }
+
+        var cls: Class<*>? = null
+        val errors = ArrayList<String>()
+
+        for (cl in loaders) {
+            try {
+                val c = Class.forName(className, false, cl)
+                cls = c
+                EngineLog.log("Stub", "类加载成功 via ${cl.javaClass.simpleName}")
+                break
+            } catch (t: Throwable) {
+                errors.add("${cl.javaClass.simpleName}: ${t.javaClass.simpleName}: ${t.message}")
             }
+        }
+
+        if (cls == null) {
+            instantiateError = errors.joinToString("; ")
+            EngineLog.log("Stub", "类加载全部失败 → $instantiateError")
+            return null
+        }
+
+        if (!Activity::class.java.isAssignableFrom(cls)) {
+            instantiateError = "目标类不是 Activity"
+            EngineLog.log("Stub", instantiateError)
+            return null
+        }
+
+        try {
             val ctor = cls.getDeclaredConstructor()
             ctor.isAccessible = true
-            ctor.newInstance() as Activity
+            return ctor.newInstance() as Activity
         } catch (t: Throwable) {
-            EngineLog.log(
-                "Stub",
-                "实例化异常 ${t.javaClass.simpleName}: ${t.message}"
-            )
-            null
+            val cause = (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t
+            instantiateError = "${cause.javaClass.simpleName}: ${cause.message}"
+            EngineLog.log("Stub", "newInstance 失败 → $instantiateError")
         }
+
+        try {
+            @Suppress("DEPRECATION")
+            val inst = cls.newInstance()
+            return inst as Activity
+        } catch (t: Throwable) {
+            EngineLog.log("Stub", "兜底 newInstance() 失败: ${t.javaClass.simpleName}: ${t.message}")
+        }
+        return null
     }
 
     // ------------------------------------------------------------ 生命周期转发

@@ -180,7 +180,8 @@ class BridgeChannel(private val activity: Activity) : MethodChannel.MethodCallHa
         "abis" to p.abis,
         "builtin" to p.builtin,
         "assetName" to p.assetName,
-        "sizeBytes" to p.sizeBytes
+        "sizeBytes" to p.sizeBytes,
+        "loadError" to PluginManager.loadErrorOf(p.packageName)
     )
 
     private fun plugins(): List<Map<String, Any>> = PluginManager.list().map { pluginMap(it) }

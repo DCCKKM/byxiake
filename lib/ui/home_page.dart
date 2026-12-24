@@ -331,7 +331,9 @@ class _PluginCard extends StatelessWidget {
             children: <Widget>[
               AppIcon(path: plugin.iconPath, size: 50, radius: 15),
               const Spacer(),
-              if (plugin.builtin)
+              if (plugin.unsupported)
+                const Pill('不兼容', icon: Icons.warning_amber_rounded, color: Color(0xFFD63031))
+              else if (plugin.builtin)
                 const Pill('内置', icon: Icons.inventory_2_rounded, color: Color(0xFF00B894)),
             ],
           ),

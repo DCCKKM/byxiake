@@ -251,6 +251,38 @@ class _AppDetailPageState extends State<AppDetailPage> {
                   ],
                 ),
               ),
+              if (plugin.unsupported)
+                GlassCard(
+                  margin: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.all(14),
+                  borderColor: const Color(0xFFD63031),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Icon(Icons.warning_amber_rounded,
+                          color: Color(0xFFD63031), size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            const Text('该应用当前无法分身',
+                                style: TextStyle(fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 6),
+                            Text(plugin.loadError,
+                                style: const TextStyle(fontSize: 11.5, height: 1.45)),
+                            const SizedBox(height: 6),
+                            const Text(
+                              '常见原因：APK 经过加固/加壳保护，或只导入了 split 分包。\n'
+                              '换一个「官方完整安装包 / base.apk」再导入通常即可。',
+                              style: TextStyle(fontSize: 11.5, height: 1.45),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               SectionHeader(
                 '分身列表',
                 subtitle: '共 ${list.length} 个分身 · 数量不限',

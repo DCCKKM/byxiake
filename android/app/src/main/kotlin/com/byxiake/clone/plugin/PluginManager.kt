@@ -91,7 +91,49 @@ object PluginManager {
 
     // ------------------------------------------------------------ 查询
 
-    fun list(): List<PluginInfo> = plugins.values.toList()
+    private val loadErrors = HashMap<String, String>()
+
+    /** 该插件启动组件的加载错误（空串 = 可加载） */
+    fun loadErrorOf(packageName: String): String = loadErrors[packageName] ?: ""
+
+    /**
+     * 导入后预检：能不能加载启动 Activity。
+     * 加固包 / 缺 split 的包在这里就能被发现，UI 会直接标"不兼容"。
+     */
+    fun precheck(plugin: PluginInfo) {
+        if (loadErrors.containsKey(plugin.packageName)) return
+        var err = ""
+        try {
+            val dexDir = File(app.cacheDir, "dexcheck").apply { mkdirs() }
+            val libDir = File(pluginDir(plugin.packageName), "lib").apply { mkdirs() }
+            val cl = dalvik.system.DexClassLoader(
+                plugin.apkPath,
+                dexDir.absolutePath,
+                libDir.absolutePath,
+                PluginManager::class.java.classLoader
+            )
+            if (plugin.launchActivity.isNotEmpty()) {
+                val c = Class.forName(plugin.launchActivity, false, cl)
+                if (!android.app.Activity::class.java.isAssignableFrom(c)) {
+                    err = "启动组件不是 Activity"
+                }
+            }
+        } catch (t: Throwable) {
+            err = "${t.javaClass.simpleName}: ${t.message}"
+        }
+        loadErrors[plugin.packageName] = err
+        if (err.isNotEmpty()) {
+            com.byxiake.clone.engine.EngineLog.log(
+                "Precheck",
+                "${plugin.packageName} 无法加载启动组件: $err"
+            )
+        }
+    }
+
+    fun list(): List<PluginInfo> {
+        plugins.values.forEach { precheck(it) }
+        return plugins.values.toList()
+    }
 
     fun instances(): List<CloneInstance> = instances.toList()
 
@@ -181,6 +223,7 @@ object PluginManager {
             applicationClass = parsed.applicationClass
         )
         plugins[parsed.packageName] = plugin
+        loadErrors.remove(parsed.packageName)
         save()
         try {
             ensureExtracted(plugin)
@@ -284,6 +327,7 @@ object PluginManager {
 
     fun removePlugin(packageName: String): Boolean {
         val plugin = plugins.remove(packageName) ?: return false
+        loadErrors.remove(packageName)
         val targets = instances.filter { it.packageName == packageName }
         instances.removeAll(targets.toSet())
         deleteRecursive(pluginDir(packageName))

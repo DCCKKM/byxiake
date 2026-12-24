@@ -63,6 +63,11 @@ object CloneEngine {
             return "未能解析到该应用的启动组件，请换一个 APK 重试"
         }
 
+        val loadErr = PluginManager.loadErrorOf(plugin.packageName)
+        if (loadErr.isNotEmpty()) {
+            return "该应用无法分身：启动组件加载失败（多为加固壳或缺少 split APK）—— $loadErr"
+        }
+
         abiProblem(plugin)?.let { return it }
 
         PluginManager.prepareSandbox(instance)

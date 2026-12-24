@@ -147,6 +147,9 @@ class PluginApp {
   final int sizeBytes;
   final String assetName;
 
+  /// 启动组件加载失败原因（空串 = 正常）
+  final String loadError;
+
   const PluginApp({
     required this.packageName,
     required this.label,
@@ -159,6 +162,7 @@ class PluginApp {
     this.builtin = false,
     this.sizeBytes = 0,
     this.assetName = '',
+    this.loadError = '',
   });
 
   factory PluginApp.fromMap(Map<String, dynamic> m) => PluginApp(
@@ -173,7 +177,10 @@ class PluginApp {
         builtin: m['builtin'] == true,
         sizeBytes: _asInt(m['sizeBytes']),
         assetName: _asStr(m['assetName']),
+        loadError: _asStr(m['loadError']),
       );
+
+  bool get unsupported => loadError.isNotEmpty;
 
   String get sizeLabel {
     if (sizeBytes <= 0) return '';
