@@ -34,6 +34,7 @@ object ShadowApp {
                     "ShadowApp",
                     "创建插件 Application 失败($clsName): ${t.javaClass.simpleName}: ${t.message}"
                 )
+                EngineLog.logThrowable("ShadowApp", t)
             }
         }
 
@@ -62,6 +63,7 @@ object ShadowApp {
             app.onCreate()
         } catch (t: Throwable) {
             EngineLog.log("ShadowApp", "Application.onCreate 抛异常: ${t.javaClass.simpleName}: ${t.message}")
+            EngineLog.logThrowable("ShadowApp", t)
         }
 
         cache[key] = app

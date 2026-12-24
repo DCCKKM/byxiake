@@ -18,12 +18,15 @@ object AxmlParser {
     private const val CHUNK_RESOURCE_MAP = 0x0180
 
     private const val ATTR_ANDROID_NAME = 0x01010003
+    private const val ATTR_ANDROID_THEME = 0x01010000
     private const val TYPE_STRING = 0x03
 
     class Result {
         var packageName: String? = null
         var launcher: String? = null
         var applicationClass: String? = null
+        var applicationTheme: Int = 0
+        var launcherTheme: Int = 0
         val activities: MutableList<String> = ArrayList()
     }
 
@@ -61,6 +64,7 @@ object AxmlParser {
 
         val stack = ArrayList<String>()
         var curActivity: String? = null
+        var curTheme = 0
         var hasMain = false
         var hasLauncher = false
 
@@ -92,11 +96,13 @@ object AxmlParser {
                         }
                         "activity", "activity-alias" -> {
                             curActivity = attr(raw = false, name = "name", buf = buf, strings = strings, resIds = resIds, chunkPos = pos, attrStart = attrStart, attrSize = attrSize, attrCount = attrCount)
+                            curTheme = attrInt(ATTR_ANDROID_THEME, "theme", buf, strings, resIds, pos, attrStart, attrSize, attrCount)
                             hasMain = false
                             hasLauncher = false
                         }
                         "application" -> {
                             res.applicationClass = attr(raw = false, name = "name", buf = buf, strings = strings, resIds = resIds, chunkPos = pos, attrStart = attrStart, attrSize = attrSize, attrCount = attrCount)
+                            res.applicationTheme = attrInt(ATTR_ANDROID_THEME, "theme", buf, strings, resIds, pos, attrStart, attrSize, attrCount)
                         }
                         "action" -> {
                             val n = attr(raw = false, name = "name", buf = buf, strings = strings, resIds = resIds, chunkPos = pos, attrStart = attrStart, attrSize = attrSize, attrCount = attrCount)
@@ -116,9 +122,11 @@ object AxmlParser {
                                 res.activities.add(name)
                                 if (hasMain && hasLauncher && res.launcher == null) {
                                     res.launcher = name
+                                    res.launcherTheme = curTheme
                                 }
                             }
                             curActivity = null
+                            curTheme = 0
                             hasMain = false
                             hasLauncher = false
                         }
@@ -135,6 +143,31 @@ object AxmlParser {
     private fun str(strings: Array<String>, idx: Int): String? {
         if (idx < 0 || idx >= strings.size) return null
         return strings[idx]
+    }
+
+    private fun attrInt(
+        resId: Int,
+        name: String,
+        buf: ByteBuffer,
+        strings: Array<String>,
+        resIds: IntArray,
+        chunkPos: Int,
+        attrStart: Int,
+        attrSize: Int,
+        attrCount: Int
+    ): Int {
+        if (attrSize <= 0) return 0
+        val base = chunkPos + 16 + attrStart
+        for (i in 0 until attrCount) {
+            val p = base + i * attrSize
+            val nameIdx = buf.getInt(p + 4)
+            val attrName = str(strings, nameIdx)
+            val attrResId = if (nameIdx in resIds.indices) resIds[nameIdx] else 0
+            if (attrResId == resId || (attrResId == 0 && attrName == name)) {
+                return buf.getInt(p + 16)
+            }
+        }
+        return 0
     }
 
     private fun attr(

@@ -45,6 +45,19 @@ object EngineLog {
     }
 
     @Synchronized
+    fun logThrowable(tag: String, t: Throwable, maxFrames: Int = 14) {
+        val cause = (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t
+        val sb = StringBuilder()
+        sb.append(cause.javaClass.name).append(": ").append(cause.message)
+        val st = cause.stackTrace
+        val n = if (st.size < maxFrames) st.size else maxFrames
+        for (i in 0 until n) {
+            sb.append("\n    at ").append(st[i].toString())
+        }
+        log(tag, sb.toString())
+    }
+
+    @Synchronized
     fun dump(): String {
         val sb = StringBuilder()
         for (l in buffer) sb.append(l).append('\n')

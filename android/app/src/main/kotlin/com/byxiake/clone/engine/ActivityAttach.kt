@@ -25,7 +25,8 @@ object ActivityAttach {
         host: Activity,
         context: Context,
         intent: Intent,
-        application: Application
+        application: Application,
+        themeRes: Int
     ): Boolean {
         HiddenApi.bypass()
 
@@ -42,7 +43,7 @@ object ActivityAttach {
             val args = buildArgs(m.parameterTypes, host, context, intent, application)
             try {
                 m.invoke(activity, *args)
-                applyResources(activity, context)
+                applyResources(activity, context, themeRes)
                 EngineLog.log("Attach", "attach 成功，参数数=${m.parameterTypes.size}")
                 return true
             } catch (t: Throwable) {
@@ -99,14 +100,16 @@ object ActivityAttach {
     }
 
     /** 用插件资源替换 Activity 自身的资源与主题 */
-    private fun applyResources(activity: Activity, context: Context) {
+    private fun applyResources(activity: Activity, context: Context, themeRes: Int) {
         try {
             val res = context.resources
             findField(Activity::class.java, "mResources")?.set(activity, res)
             findField(Activity::class.java, "mTheme")?.set(activity, null)
-            activity.setTheme(android.R.style.Theme_DeviceDefault)
+            val id = if (themeRes != 0) themeRes else android.R.style.Theme_DeviceDefault
+            activity.setTheme(id)
+            EngineLog.log("Attach", "应用主题 0x${Integer.toHexString(id)}")
         } catch (t: Throwable) {
-            // 忽略
+            EngineLog.log("Attach", "应用主题失败: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 

@@ -71,8 +71,9 @@ open class BaseStubActivity : Activity() {
         }
         pluginActivity = act
 
-        // 3) 反射 attach
-        if (!ActivityAttach.attach(act, this, ctx, target, app)) {
+        // 3) 反射 attach（带上插件自己的主题，AppCompat 系 Activity 必须）
+        val themeRes = PluginTheme.themeRes(plugin)
+        if (!ActivityAttach.attach(act, this, ctx, target, app, themeRes)) {
             fail("Activity.attach 失败（隐藏 API 受限或版本不兼容）")
             return
         }
@@ -167,6 +168,7 @@ open class BaseStubActivity : Activity() {
             val cause = (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t
             instantiateError = "${cause.javaClass.simpleName}: ${cause.message}"
             EngineLog.log("Stub", "newInstance 失败 → $instantiateError")
+            EngineLog.logThrowable("Stub", cause)
         }
 
         try {
@@ -200,6 +202,7 @@ open class BaseStubActivity : Activity() {
                 "Stub",
                 "$name 抛异常: ${cause.javaClass.name}: ${cause.message}"
             )
+            EngineLog.logThrowable("Stub", cause)
             false
         }
     }
