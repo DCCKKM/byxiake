@@ -70,7 +70,7 @@ class _WebsitePageState extends State<WebsitePage> {
                 : AndroidView(
                     viewType: AppConst.webViewType,
                     creationParams: <String, dynamic>{'url': widget.url},
-                    creationParamsCodec: const StandardMethodCodec(),
+                    creationParamsCodec: const StandardMessageCodec(),
                     onPlatformViewCreated: (_) {},
                     gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
                   ),
