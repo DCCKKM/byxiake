@@ -91,10 +91,8 @@ object ProfileManager {
         }
 
         return try {
-            if (!dpm.isAdminActive(admin)) {
-                dpm.setActiveAdmin(admin, false)
-            }
-            val user = dpm.createAndManageUser(admin, "安卓侠客分身", admin, null, 0)
+            val user: UserHandle = dpm.createAndManageUser(admin, "安卓侠客分身", admin, null, 0)
+                ?: return mapOf("error" to "创建工作资料失败：系统返回空用户")
             val id = userIdOf(user)
             prefs(ctx).edit().putInt(KEY_USER, id).apply()
             // 把本应用也装进工作资料，方便后续做跨资料启动
